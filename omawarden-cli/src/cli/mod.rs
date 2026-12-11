@@ -15,6 +15,7 @@ mod server;
 mod ssh_agent;
 mod ssh_key;
 mod totp;
+mod type_login;
 mod vault;
 
 use clap::{Parser, Subcommand};
@@ -153,6 +154,20 @@ enum Commands {
         stdin: bool,
         #[arg(long, help = "Copy generated code directly to clipboard")]
         copy: bool,
+    },
+    #[command(about = "Type a login into the focused window (Wayland, requires wtype)")]
+    Type {
+        #[arg(help = "Exact vault item ID of a login")]
+        id: String,
+        #[arg(
+            long,
+            default_value_t = 150,
+            value_parser = clap::value_parser!(u64).range(..=60_000),
+            help = "Wait before the first key, in milliseconds"
+        )]
+        delay_ms: u64,
+        #[arg(long, hide = true)]
+        expected_lock_generation: Option<u64>,
     },
     #[command(about = "Manage vault item attachments")]
     Attachment {
@@ -327,6 +342,11 @@ pub(crate) fn run() -> ExitCode {
             &cfg,
         ),
         Commands::Totp { query, stdin, copy } => totp::run(query, stdin, copy, &cfg),
+        Commands::Type {
+            id,
+            delay_ms,
+            expected_lock_generation,
+        } => type_login::run(&id, delay_ms, expected_lock_generation, &cfg, &config_mgr),
         Commands::Attachment { action } => attachment::run(action),
         Commands::SshKey { action } => ssh_key::run(action, &cfg),
         Commands::Generate {
