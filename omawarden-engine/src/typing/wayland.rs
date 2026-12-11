@@ -15,11 +15,9 @@ const MAX_PART_CHARS: usize = 64;
 /// `wtype` gives each new character the next raw key number, starting at 1.
 /// Chromium acts on some raw numbers whatever character they carry: 14 is
 /// Backspace, and 1 is Escape, which closes a suggestion list and loses the
-/// character. `RESERVE_ESCAPE` takes number 1, which leaves 2 to 13.
+/// character. `-p Shift_L` takes number 1, which leaves 2 to 13. It releases a
+/// key that was never pressed, so it has no other effect.
 const MAX_PART_DIFFERENT_CHARS: usize = 12;
-
-/// Releases a key that was never pressed. Its only effect is to take number 1.
-const RESERVE_ESCAPE: [&str; 2] = ["-p", "Shift_L"];
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -45,7 +43,6 @@ impl WtypeProvider {
 
     fn run(&self, args: &[&str], input: &str) -> io::Result<()> {
         let mut child = Command::new(&self.path)
-            .args(RESERVE_ESCAPE)
             .args(args)
             // wtype decodes its input with the locale's character set.
             .env("LC_ALL", "C.UTF-8")
@@ -119,11 +116,16 @@ impl TypingProvider for WtypeProvider {
     }
 
     fn type_text(&self, part: &str) -> io::Result<()> {
-        self.run(&["-d", KEY_DELAY_MS, "-"], part)
+        // `wtype` numbers the keys in its arguments before it reads the text,
+        // but sends keys in order. `-p` must come after the text: Hyprland
+        // gives an input method (fcitx5) the keymap only at the first key, and
+        // before the text is read that keymap has no entry for it.
+        self.run(&["-d", KEY_DELAY_MS, "-", "-p", "Shift_L"], part)
     }
 
     fn press_key(&self, key: &str) -> io::Result<()> {
-        self.run(&["-k", key], "")
+        // The keymap is complete from the start here, because no text is read.
+        self.run(&["-p", "Shift_L", "-k", key], "")
     }
 }
 

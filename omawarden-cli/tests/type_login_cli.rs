@@ -20,9 +20,8 @@ const PASSWORD: &str = "fake-Pass.word_0123456789!";
 
 // Logs one line per run: the arguments, a tab, and the text read from stdin.
 const WTYPE: &str = r#"#!/bin/sh
-for last; do :; done
 text=
-if [ "$last" = - ]; then text=$(cat); fi
+case " $* " in *" - "*) text=$(cat);; esac
 printf '%s\t%s\n' "$*" "$text" >> "$XDG_RUNTIME_DIR/wtype.log"
 "#;
 
@@ -212,7 +211,8 @@ fn secrets_stay_out_of_arguments_and_every_run_avoids_the_escape_and_backspace_k
     for (args, text) in desk.runs() {
         assert!(
             [
-                "-p Shift_L -d 12 -",
+                // Shift_L must come after the text: see wayland.rs.
+                "-d 12 - -p Shift_L",
                 "-p Shift_L -k Tab",
                 "-p Shift_L -k Return"
             ]
